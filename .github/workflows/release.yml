@@ -8,11 +8,15 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
+    outputs:
+      app-version: ${{ steps.app-version.outputs.name }}
+      zab-filename: ${{ steps.zab.outputs.filename }}
 
     steps:
       - name: Checkout code
@@ -27,7 +31,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Build Zepp OS package
         run: npx zeus build
@@ -35,7 +39,14 @@ jobs:
       - name: Locate .zab package
         id: zab
         run: |
-          ZAB_FILE=$(find dist -name '*.zab' -type f | head -n 1)
+          mapfile -t ZAB_FILES < <(find dist -name '*.zab' -type f)
+          if [ "${#ZAB_FILES[@]}" -ne 1 ]; then
+            printf 'Expected exactly one .zab file in dist/, found %s\n' "${#ZAB_FILES[@]}"
+            printf '%s\n' "${ZAB_FILES[@]}"
+            exit 1
+          fi
+
+          ZAB_FILE="${ZAB_FILES[0]}"
           if [ -z "$ZAB_FILE" ]; then
             echo "No .zab file found in dist/"
             exit 1
@@ -43,6 +54,9 @@ jobs:
           echo "file=$ZAB_FILE" >> "$GITHUB_OUTPUT"
           echo "filename=$(basename "$ZAB_FILE")" >> "$GITHUB_OUTPUT"
           echo "Found package: $ZAB_FILE"
+
+      - name: Verify .zab package
+        run: bash ./verify-zab.sh "${{ steps.zab.outputs.file }}"
 
       - name: Upload .zab artifact
         uses: actions/upload-artifact@v4
@@ -57,17 +71,30 @@ jobs:
           VERSION=$(node -p "require('./app.json').app.version.name")
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
 
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download .zab artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: zepp-voice-bridge-zab
+          path: release-artifact
+
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           generate_release_notes: true
           body: |
-            ## Voice Bridge v${{ steps.app-version.outputs.name }}
+            ## Voice Bridge v${{ needs.build.outputs.app-version }}
 
             Install the attached `.zab` package via Zepp App or Zeus CLI.
-          files: ${{ steps.zab.outputs.file }}
+          files: release-artifact/${{ needs.build.outputs.zab-filename }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
