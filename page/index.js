@@ -890,24 +890,8 @@ Page(
             return
           }
           const errorBody = this.parseErrorBody(error)
-          if (this.isSuccessLikePayload(errorBody)) {
-            this.updateResponseCode("UNK")
-            this.updateStatus("Sent", COLOR.SUCCESS)
-            showToast({ content: "Sent" })
-            this.finishProgressArc(COLOR.SUCCESS)
-            vibrateSuccess()
+          if (errorBody) {
             this.state.lastResponseBody = errorBody
-            this.state.showResponse = false
-            this.resultWidget.setProperty(prop.TEXT, "")
-            this.resultWidget.setProperty(prop.VISIBLE, 0)
-            if (errorBody) {
-              this.responseToggleButton.setProperty(prop.VISIBLE, 1)
-              this.responseToggleButton.setProperty(prop.TEXT, "Show response")
-            }
-            this.updateSuccessLayout()
-            this.updateButtons(true, false, "Repeat", REPEAT_SUCCESS_HIDDEN_Y)
-            this.endAction()
-            return
           }
           this.resetResponseToggle()
           this.updateResponseCode("NET")
