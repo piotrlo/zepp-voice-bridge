@@ -77,6 +77,16 @@ function isInsecureHttpUrl(url) {
 }
 
 /**
+ * Clears stale test connection status after endpoint changes.
+ *
+ * @param {{setItem: (key: string, value: string) => void}} settingsStorage - Zepp settings storage.
+ * @returns {void}
+ */
+function clearTestConnectionStatus(settingsStorage) {
+  settingsStorage.setItem("test_connection_status", "")
+}
+
+/**
  * Renders application settings for Voice Bridge.
  *
  * @returns {void}
@@ -107,7 +117,10 @@ AppSettingsPage({
             placeholder: "https://example.com/webhook",
             sublabel: "HTTPS required in production",
             labelStyle: INPUT_LABEL_STYLE,
-            subStyle: INPUT_SUB_STYLE
+            subStyle: INPUT_SUB_STYLE,
+            onChange() {
+              clearTestConnectionStatus(props.settingsStorage)
+            }
           }),
           ...(showHttpWarning
             ? [

@@ -3,6 +3,7 @@ import { createWidget, widget, prop, align, createKeyboard, inputType, deleteKey
 import { showToast } from "@zos/interaction"
 import { log, px } from "@zos/utils"
 import { vibrate, Vibrator, VIBRATOR_SCENE_TIMER } from "@zos/sensor"
+import { buildHeaders, buildPayload, validateEndpointUrl } from "./shared.js"
 
 const logger = log.getLogger("VoiceBridge")
 const DESIGN_WIDTH = 336
@@ -347,7 +348,7 @@ Page(
             return
           }
           this.endAction()
-          this.openVoiceInput()
+          setTimeout(() => this.openVoiceInput(true), 0)
         })
         .catch((error) => {
           logger.error("Config load error", JSON.stringify(error))
@@ -386,11 +387,15 @@ Page(
     /**
      * Returns false when a user action should be ignored (debounce / in-flight guard).
      *
+     * @param {boolean} skipCooldown - True for internal state transitions that continue the same flow.
      * @returns {boolean}
      */
-    canStartAction() {
+    canStartAction(skipCooldown = false) {
       const now = Date.now()
-      if (this.actionInProgress || now - this.lastActionEndedAt < ACTION_COOLDOWN_MS) {
+      if (this.actionInProgress) {
+        return false
+      }
+      if (!skipCooldown && now - this.lastActionEndedAt < ACTION_COOLDOWN_MS) {
         return false
       }
       return true
@@ -561,28 +566,31 @@ Page(
     /**
      * Opens voice keyboard input.
      *
+     * @param {boolean} skipCooldown - True for internal state transitions.
      * @returns {void}
      */
-    openVoiceInput() {
-      this.openKeyboardInput(inputType.VOICE)
+    openVoiceInput(skipCooldown = false) {
+      this.openKeyboardInput(inputType.VOICE, false, skipCooldown)
     },
     /**
      * Opens text keyboard input (CHAR fallback per SPECIFICATION.md).
      *
+     * @param {boolean} skipCooldown - True for internal state transitions.
      * @returns {void}
      */
-    openTextInput() {
-      this.openKeyboardInput(inputType.CHAR, true)
+    openTextInput(skipCooldown = false) {
+      this.openKeyboardInput(inputType.CHAR, true, skipCooldown)
     },
     /**
      * Opens keyboard with the given input type; voice with no result falls back to CHAR.
      *
      * @param {number} keyboardType - Zepp OS input type (VOICE or CHAR).
      * @param {boolean} isTextFallback - True when opening CHAR after empty voice result.
+     * @param {boolean} skipCooldown - True for internal state transitions.
      * @returns {void}
      */
-    openKeyboardInput(keyboardType, isTextFallback = false) {
-      if (!this.canStartAction()) {
+    openKeyboardInput(keyboardType, isTextFallback = false, skipCooldown = false) {
+      if (!this.canStartAction(skipCooldown)) {
         return
       }
       if (!this.state.config || !this.state.config.endpoint_url || !this.state.config.endpoint_url.trim()) {
@@ -611,12 +619,12 @@ Page(
           deleteKeyboard()
           if (result && result.data) {
             this.endAction()
-            this.onTranscriptionReady(result.data)
+            this.onTranscriptionReady(result.data, true)
             return
           }
           if (keyboardType === inputType.VOICE) {
             this.endAction()
-            this.openTextInput()
+            this.openTextInput(true)
             return
           }
           this.updateStatus("No input", COLOR.MUTED)
@@ -635,14 +643,15 @@ Page(
      * Updates UI and triggers endpoint delivery once input is available.
      *
      * @param {string} text - Transcribed or typed input text.
+     * @param {boolean} skipCooldown - True when sending continues a completed input flow.
      * @returns {void}
      */
-    onTranscriptionReady(text) {
+    onTranscriptionReady(text, skipCooldown = false) {
       this.state.transcribedText = text
       this.resultWidget.setProperty(prop.TEXT, text)
       this.updateStatus("Transcribed", COLOR.WHITE)
       this.updateButtons(false, false)
-      this.sendToEndpoint(text)
+      this.sendToEndpoint(text, skipCooldown)
     },
     /**
      * Updates current status label.
@@ -742,19 +751,6 @@ Page(
       }, ARC_FINISH_SPIN_MS)
     },
     /**
-     * Extracts a displayable string from the HTTP response body.
-     * Handles string, object and missing body gracefully.
-     *
-     * @param {object} response - Raw httpRequest response.
-     * @param {number} maxLength - Maximum characters to display.
-     * @returns {string} Parsed body text or empty string.
-     */
-    parseResponseBody(response, maxLength = 200) {
-      if (!response || !response.body) return ""
-      const raw = typeof response.body === "string" ? response.body : JSON.stringify(response.body)
-      return raw.length > maxLength ? raw.slice(0, maxLength) + "..." : raw
-    },
-    /**
      * Extracts displayable body text from an error object when available.
      *
      * @param {unknown} error - Rejection payload from httpRequest.
@@ -792,42 +788,6 @@ Page(
       return hasOkTrue || hasRunId
     },
     /**
-     * Builds payload sent to external endpoint from current settings and text.
-     *
-     * @param {string} text - User text from transcription.
-     * @param {{payload_key?: string, sender_id?: string, include_timestamp?: boolean}} config - Cached settings config.
-     * @returns {Record<string, string|number|boolean>}
-     */
-    buildPayload(text, config) {
-      const payloadKey = config.payload_key || "message"
-      const requestBody = {
-        [payloadKey]: text
-      }
-
-      if (config.sender_id) {
-        requestBody.sender = config.sender_id
-      }
-
-      if (config.include_timestamp) {
-        requestBody.timestamp = Math.floor(Date.now() / 1000)
-      }
-
-      return requestBody
-    },
-    /**
-     * Builds request headers from configuration.
-     *
-     * @param {{auth_token?: string}} config - Cached settings config.
-     * @returns {Record<string, string>}
-     */
-    buildHeaders(config) {
-      const headers = { "Content-Type": "application/json" }
-      if (config.auth_token) {
-        headers.Authorization = config.auth_token
-      }
-      return headers
-    },
-    /**
      * Handles explicit HTTP status code errors.
      *
      * @param {number} statusCode - HTTP response code.
@@ -848,10 +808,11 @@ Page(
      * Sends captured text to the configured endpoint.
      *
      * @param {string} text - Text payload captured on watch.
+     * @param {boolean} skipCooldown - True when sending continues a completed input flow.
      * @returns {void}
      */
-    sendToEndpoint(text) {
-      if (!this.canStartAction()) {
+    sendToEndpoint(text, skipCooldown = false) {
+      if (!this.canStartAction(skipCooldown)) {
         return
       }
       if (!this.state.config || !this.state.config.endpoint_url || !this.state.config.endpoint_url.trim()) {
@@ -866,12 +827,31 @@ Page(
         this.responseToggleButton.setProperty(prop.VISIBLE, 0)
       }
       const config = this.state.config
-      const endpointUrl = String(config.endpoint_url).trim()
-      if (endpointUrl.toLowerCase().startsWith("http://")) {
+      const endpoint = validateEndpointUrl(config.endpoint_url)
+      if (!endpoint.isValid) {
+        this.resetResponseToggle()
+        this.updateResponseCode("CFG")
+        this.updateStatus("Invalid endpoint", COLOR.WARNING)
+        this.resultWidget.setProperty(prop.TEXT, "Check Endpoint URL in settings.")
+        this.updateButtons(true, false)
+        this.endAction()
+        return
+      }
+      if (endpoint.isInsecureHttp && config.auth_token) {
+        this.resetResponseToggle()
+        this.updateResponseCode("CFG")
+        this.updateStatus("Use HTTPS", COLOR.WARNING)
+        this.resultWidget.setProperty(prop.TEXT, "Authorization requires HTTPS.")
+        showToast({ content: "Use HTTPS with token" })
+        this.updateButtons(true, false)
+        this.endAction()
+        return
+      }
+      if (endpoint.isInsecureHttp) {
         showToast({ content: "HTTP not encrypted" })
       }
-      const requestBody = this.buildPayload(text, config)
-      const headers = this.buildHeaders(config)
+      const requestBody = buildPayload(text, config)
+      const headers = buildHeaders(config)
 
       this.updateStatus("Sending...", COLOR.NEUTRAL)
       this.resultWidget.setProperty(prop.VISIBLE, 0)
@@ -880,7 +860,7 @@ Page(
       vibrateSendStart()
 
       this.httpRequest({
-        url: endpointUrl,
+        url: endpoint.url,
         method: "POST",
         headers,
         body: JSON.stringify(requestBody),

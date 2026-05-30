@@ -1,4 +1,5 @@
 import { BaseSideService, settingsLib } from "@zeppos/zml/base-side"
+import { buildHeaders, buildPayload, validateEndpointUrl } from "./shared.js"
 
 const DEFAULT_CONFIG = {
   endpoint_url: "",
@@ -44,44 +45,6 @@ function getConfig() {
 }
 
 /**
- * Builds JSON payload for test or live requests.
- *
- * @param {string} text - Message text to send.
- * @param {{payload_key?: string, sender_id?: string, include_timestamp?: boolean}} config - Endpoint configuration.
- * @returns {Record<string, string|number>}
- */
-function buildPayload(text, config) {
-  const payloadKey = config.payload_key || "message"
-  const requestBody = {
-    [payloadKey]: text
-  }
-
-  if (config.sender_id) {
-    requestBody.sender = config.sender_id
-  }
-
-  if (config.include_timestamp) {
-    requestBody.timestamp = Math.floor(Date.now() / 1000)
-  }
-
-  return requestBody
-}
-
-/**
- * Builds HTTP headers from configuration.
- *
- * @param {{auth_token?: string}} config - Endpoint configuration.
- * @returns {Record<string, string>}
- */
-function buildHeaders(config) {
-  const headers = { "Content-Type": "application/json" }
-  if (config.auth_token) {
-    headers.Authorization = config.auth_token
-  }
-  return headers
-}
-
-/**
  * Persists the latest test connection status for the settings UI.
  *
  * @param {string} message - Human-readable status line.
@@ -94,17 +57,20 @@ function setTestConnectionStatus(message) {
 AppSideService(
   BaseSideService({
     onInit() {},
+    testConnectionInFlight: false,
     /**
      * Handles watch requests and returns current VoiceBridge configuration.
      *
      * @param {{method: string}} req - Request descriptor from watch page.
-     * @param {(error: null|Error, payload: {result: string}) => void} res - Side-service response callback.
+     * @param {(error: null|Error, payload: {result?: string, error?: string}) => void} res - Side-service response callback.
      * @returns {void}
      */
     onRequest(req, res) {
       if (req.method === "GET_CONFIG") {
         res(null, { result: JSON.stringify(getConfig()) })
+        return
       }
+      res(null, { error: "unknown method" })
     },
     /**
      * Reacts to settings changes, including test connection triggers from the settings page.
@@ -113,6 +79,9 @@ AppSideService(
      * @returns {void}
      */
     onSettingsChange({ key, newValue }) {
+      if (key === "endpoint_url") {
+        setTestConnectionStatus("")
+      }
       if (key === "test_connection_trigger" && newValue) {
         this.runTestConnection()
       }
@@ -123,19 +92,35 @@ AppSideService(
      * @returns {Promise<void>}
      */
     async runTestConnection() {
-      const config = getConfig()
-      const endpointUrl = String(config.endpoint_url || "").trim()
+      if (this.testConnectionInFlight) {
+        setTestConnectionStatus("Test already running...")
+        return
+      }
 
-      if (!endpointUrl) {
+      const config = getConfig()
+      const endpoint = validateEndpointUrl(config.endpoint_url)
+
+      if (!endpoint.url) {
         setTestConnectionStatus("Add an endpoint URL first.")
         return
       }
 
+      if (!endpoint.isValid) {
+        setTestConnectionStatus("Invalid endpoint URL.")
+        return
+      }
+
+      if (endpoint.isInsecureHttp && config.auth_token) {
+        setTestConnectionStatus("Use HTTPS with Authorization.")
+        return
+      }
+
+      this.testConnectionInFlight = true
       setTestConnectionStatus("Sending test...")
 
       try {
         const response = await this.fetch({
-          url: endpointUrl,
+          url: endpoint.url,
           method: "POST",
           headers: buildHeaders(config),
           body: JSON.stringify(buildPayload(TEST_MESSAGE, config)),
@@ -158,6 +143,8 @@ AppSideService(
           return
         }
         setTestConnectionStatus("Test failed: no connection")
+      } finally {
+        this.testConnectionInFlight = false
       }
     },
     onRun() {},
