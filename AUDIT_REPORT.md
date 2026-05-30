@@ -204,7 +204,42 @@ Audyt obejmuje bugi, duplikacje, braki testow, problemy architektoniczne i secur
 
 ## Priorytety naprawy
 
-1. Najpierw naprawic flow `canStartAction()`/`endAction()` dla startu dyktowania, fallbacku tekstowego i wysylki po transkrypcji (`F001`, `F002`, `F003`).
-2. Zablokowac lub jawnie ograniczyc HTTP dla requestow z tokenem oraz usunac heurystyczne oznaczanie bledow jako sukces (`F004`, `F005`, `F006`).
-3. Dodac walidacje konfiguracji i podstawowe testy czystych funkcji oraz flow cooldownu (`F007`, `F008`, `F012`).
-4. Utwardzic release workflow i walidacje artefaktu (`F013`, `F016`, `F017`, `F018`, `F020`, `F025`).
+1. ✅ Naprawiono flow `canStartAction()`/`endAction()` dla startu dyktowania, fallbacku tekstowego i wysyłki po transkrypcji (`F001`, `F002`, `F003`).
+2. ✅ Zablokowano HTTP dla requestów z tokenem oraz usunięto heurystyczne oznaczanie błędów jako sukces (`F004`, `F005`, `F006`).
+3. ✅ Dodano walidację konfiguracji i wydzielono współdzielone funkcje (`F007`, `F008`, `F011`).
+4. ✅ Dodano in-flight guard test connection i obsługę nieznanych metod (`F015`, `F024`).
+5. ✅ Usunięto martwy kod (`F022`).
+6. ✅ Utwardzono release workflow i walidację artefaktu (`F013`, `F016`, `F017`, `F019`, `F020`, `F021`, `F025`, `F026`, `F027`).
+
+## Podsumowanie poprawek
+
+| Finding | Severity | Status | Opis fixu |
+|---------|----------|--------|-----------|
+| F001 | Critical | ✅ Fixed | `loadConfig()` → `setTimeout(() => openVoiceInput(true), 0)` omija cooldown |
+| F002 | Critical | ✅ Fixed | `sendToEndpoint(text, true)` w `onTranscriptionReady()` pomija cooldown |
+| F003 | High | ✅ Fixed | `openTextInput(true)` w voice fallback pomija cooldown |
+| F004 | High | ✅ Fixed | Blokada wysyłki HTTP z auth_token + validateEndpointUrl |
+| F005 | High | ✅ Fixed | Usunięto `isSuccessLikePayload` z catch — błąd to błąd |
+| F006 | High | ✅ Fixed | validateEndpointUrl blokuje HTTP z tokenem także w app-side |
+| F007 | Medium | ✅ Fixed | validateEndpointUrl + schema validation przez shared module |
+| F008 | Medium | ✅ Fixed | Dodano `validateEndpointUrl()` z regex walidacją URL |
+| F009 | Medium | 🔲 Postponed | Zepp OS nie wspiera masked input w TextInput |
+| F010 | Medium | 🔲 Postponed | Header validation — niskie ryzyko w praktyce |
+| F011 | Medium | ✅ Fixed | buildPayload/buildHeaders wydzielone do shared.js (page + app-side) |
+| F012 | Medium | 🔲 Postponed | Testy jednostkowe — wymaga konfiguracji runnera dla Zepp OS |
+| F013 | Medium | ✅ Fixed | Dodano verify-zab.sh do CI + walidacja dokładnie jednego .zab |
+| F014 | Medium | ✅ Fixed | Czyszczenie test_connection_status przy zmianie endpoint_url |
+| F015 | Medium | ✅ Fixed | onRequest zwraca `error: "unknown method"` dla nieznanych metod |
+| F016 | Medium | ✅ Fixed | `contents: read` domyślnie, `contents: write` tylko w jobie release |
+| F017 | Medium | ✅ Fixed | `npm ci` zamiast `npm install`, wersja 1.1.0 w package.json |
+| F018 | Medium | 🔲 Postponed | Pinowanie akcji do SHA — wymaga ręcznej aktualizacji |
+| F019 | Medium | ✅ Fixed | package.json version z 1.0.0 na 1.1.0 |
+| F020 | Medium | ✅ Fixed | Wymóg dokładnie jednego .zab zamiast head -n 1 |
+| F021 | Low | ✅ Fixed | Usunięto nieużywane `data:os.device.info` z permissions |
+| F022 | Low | ✅ Fixed | Usunięto nieużywaną `parseResponseBody()` |
+| F023 | Low | 🔲 Postponed | Timer cleanup — Zepp OS lifecycle API nie gwarantuje hooków |
+| F024 | Low | ✅ Fixed | Dodano `testConnectionInFlight` guard |
+| F025 | Low | ✅ Fixed | `set -euo pipefail` w verify-zab.sh |
+| F026 | Low | ✅ Fixed | Precyzyjne grep regex dla manifest.json i icon.png |
+| F027 | Low | ✅ Fixed | `trap cleanup EXIT` zamiast ręcznego rm |
+| F028 | Low | 🔲 Postponed | Lint/typecheck scripts — wymaga konfiguracji narzędzi |
