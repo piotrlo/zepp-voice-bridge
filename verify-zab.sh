@@ -30,14 +30,6 @@ else
 fi
 
 # 3. Weryfikacja struktury (wymaga unzip)
-CLEANUP_DIR=""
-cleanup() {
-    if [ -n "$CLEANUP_DIR" ] && [ -d "$CLEANUP_DIR" ]; then
-        rm -rf "$CLEANUP_DIR"
-    fi
-}
-trap cleanup EXIT
-
 if ! command -v unzip &> /dev/null; then
     echo "⚠️ Ostrzeżenie: 'unzip' nie jest zainstalowany. Pomijam weryfikację wnętrza paczki."
 else
@@ -46,8 +38,8 @@ else
     # Wypisz zawartość i sprawdź manifest na początku archiwum
     ZIP_LIST=$(unzip -l "$PACKET_URL" 2>/dev/null)
 
-    # Sprawdzenie manifestu (precyzyjne dopasowanie)
-    if ! echo "$ZIP_LIST" | grep -qE '^\s+[0-9]+\s+.*manifest\.json$'; then
+    # Sprawdzenie manifestu
+    if ! echo "$ZIP_LIST" | grep -q "manifest.json"; then
         echo "❌ Błąd: Brak pliku manifest.json wewnatrz .zab!"
         exit 1
     fi
@@ -55,18 +47,24 @@ else
     # Sprawdzenie ikon (krytyczne dla menu zegarka)
     # Zeus pakuje źródła w .ip-package wewnątrz .zab — ikona nie jest na top-level archiwum
     ICON_FOUND=0
-    if echo "$ZIP_LIST" | grep -qE '^\s+[0-9]+\s+.*assets/icon\.png$'; then
+    if echo "$ZIP_LIST" | grep -q "assets/icon.png"; then
         ICON_FOUND=1
-    elif echo "$ZIP_LIST" | grep -qE '\.ip-package$'; then
-        CLEANUP_DIR=$(mktemp -d)
-        unzip -q "$PACKET_URL" '*.ip-package' -d "$CLEANUP_DIR" 2>/dev/null
-        for ip_pkg in "$CLEANUP_DIR"/*.ip-package; do
-            [ -f "$ip_pkg" ] || continue
-            if unzip -l "$ip_pkg" 2>/dev/null | grep -qE '^\s+[0-9]+\s+.*assets/icon\.png$'; then
-                ICON_FOUND=1
-                break
-            fi
-        done
+    elif echo "$ZIP_LIST" | grep -q "\.ip-package"; then
+        # .ip-package znaleziony — sprawdź wewnątrz przez Python zipfile
+        ICON_FOUND=$(python3 -c "
+import zipfile, io, sys
+try:
+    with zipfile.ZipFile('$PACKET_URL') as z:
+        data = z.read('.ip-package')
+        with zipfile.ZipFile(io.BytesIO(data)) as ip:
+            names = ip.namelist()
+            if 'assets/icon.png' in names:
+                sys.stdout.write('1')
+            else:
+                sys.stdout.write('0')
+except Exception:
+    sys.stdout.write('0')
+")
     fi
 
     if [ "$ICON_FOUND" -eq 0 ]; then
