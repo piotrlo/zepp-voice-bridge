@@ -69,6 +69,26 @@ The watch treats a delivery as **successful** when the HTTP status code is **les
 - **Request timeout:** 10 seconds (`HTTP_TIMEOUT_MS` in `page/index.js`).
 - **Transport:** JSON POST goes through the paired phone (BLE). Use **HTTPS** on your endpoint; the app does not add encryption beyond TLS on the URL you configure. Plain **HTTP** is allowed but shown with a security warning in Zepp App settings.
 
+## Troubleshooting
+
+### Every send fails with `HTTP: -` even though the URL works elsewhere
+
+The settings you enter in the Zepp App are synced to the watch over the phone, and
+sometimes that sync does not happen — the watch keeps running with an empty endpoint.
+
+Reported by a user on an **Amazfit Balance 2** with Android: in the Zepp App, open **app
+list management**, remove an app you don't use, and change the order of the list. That
+forces the apps to re-sync with the watch, after which the settings arrive and requests
+start working.
+
+Also worth checking before you blame the network:
+
+- **Test Connection** in the settings screen sends a real POST from the phone, not from the
+  watch. If it succeeds, the URL and auth header are fine and the problem is the phone →
+  watch hop; if it fails, fix the endpoint first.
+- Reopen the mini program on the watch after saving settings — an instance already running
+  keeps the old values.
+
 ## ZAB package validation
 
 After `bun run build`, verify the `.zab` archive before sideload or store upload:
