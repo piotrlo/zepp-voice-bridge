@@ -35,6 +35,11 @@ appearance — no status code, no error, and whatever the last UI state was.
 Two different faults, one symptom. Before the release notes blame the platform, this
 one needs ruling out.
 
+The window is wider than the HTTP timeout alone. Dictation of several minutes is
+possible on this screen (measured 2026-12-10, see `dictation-limits.md`), transcription
+runs before the request, and the screen sleeps during both. So the unprotected stretch
+is **transcription + request**, not just ten seconds.
+
 ## The test
 
 `demo/receiver.mjs --delay 8000` in the film repo replies after eight seconds.
