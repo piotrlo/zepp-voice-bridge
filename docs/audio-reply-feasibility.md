@@ -35,6 +35,18 @@ The chain is:
 No base64, no manual fs write — TransferFile handles the bytes. That removes the one
 risk I flagged earlier.
 
+### The phone is a pipe, not a synthesiser
+
+Worth writing down because it is an easy wrong turn: **the phone never generates the
+voice.** On-device TTS (Android `TextToSpeech`, iOS `AVSpeechSynthesizer`) exists and is
+serviceable, but it sounds like a navigation prompt and it would be a second, worse voice
+in a product whose whole point is that the narrator is good.
+
+The audio is synthesised wherever the agent runs — Cartesia on the Mac, in our case — and
+the phone only downloads and forwards a file. The reply quality is therefore decided by
+the endpoint, exactly like the request side. Same principle both ways: the watch is a
+sensor and a speaker, the phone is a cable, and the intelligence lives where you put it.
+
 ## Consequences for the app
 
 - **The transport already exists.** The app already receives the reply body and
