@@ -70,7 +70,7 @@ So the honest list of what exists:
 | Zepp system dictation (today) | no — vendor cloud | Zepp | shipped |
 | Zepp "Offline Voice" | yes, but fixed command list | Zepp | not dictation |
 | Gadgetbridge + sherpa-onnx | **yes** | user, self-hosted | replaces the Zepp App entirely |
-| Our own Recorder → LAN endpoint | no, but audio never leaves home | user | **the only workable one** |
+| Our own Recorder → LAN endpoint | no, but audio never leaves home | user | **works, but only for people who run a server** |
 
 Gadgetbridge is the proof that phone-local works, and simultaneously the proof that it
 is not a product for normal users: it requires replacing the vendor app, which most people
@@ -113,18 +113,43 @@ is exactly what a home server is.
   "tap once and talk" flow all have to be rebuilt.
 - **Maintenance:** we now own a model, a language, and a container.
 
+## Not a product, and this is the important part
+
+This path **cannot be the app's default**. The app's whole shape is: install, paste a
+URL, done. It works for someone who has never opened a terminal and never will. Requiring
+a Whisper container on the LAN inverts that — it turns a two-minute setup into an evening
+project, and it turns "works anywhere with internet" into "works at home".
+
+Onboarding math: maybe one in a hundred users would finish a self-hosted STT setup. The
+other ninety-nine would get a worse app than the one they have now — more failures, more
+confusing errors, no dictation away from home — in exchange for a privacy property they
+never asked for and cannot verify.
+
+So the split is clean:
+
+- **The app keeps Zepp's speech service.** It stays honest about it, in the README and in
+  the policy. No privacy claim, ever.
+- **The self-hosted build stays a personal branch.** Useful to the owner, useful to the
+  handful of users who write "I run HA and I do not want cloud", and honest content for a
+  video. Not a feature promised to everyone.
+
+Anything that requires infrastructure is a **power-user mode at best**, gated behind a
+setting nobody sees on first run — or it is not in the app at all.
+
 ## Verdict
 
 - **"Is phone STT as good as desktop STT?"** No longer a meaningful question. Apple's
   on-device engine beats Whisper Small on a laptop; Parakeet 0.6B does Polish at 7.3 %.
 - **"Can Voice Bridge use it?"** No. Not through the Zepp App, and the only route that
   does use it (Gadgetbridge) asks the user to abandon the vendor app.
-- **"What do we build instead?"** The Recorder path to a **user-owned endpoint**, which
-  is the same build already required for spoken replies.
+- **"What do we build instead?"** For the owner: the Recorder path to a **user-owned
+  endpoint**, which is the same build already required for spoken replies. For the app:
+  nothing — the cloud stays, and the honest sentence stays with it.
 
-One build, two promises: the watch speaks and listens without the vendor in the middle.
-That is the release that makes the privacy claim true — and it is the release where the
-channel stops having to apologise.
+The Recorder work is worth doing once, as a personal build: the watch would speak and
+listen without the vendor in the middle, and that makes a true story for the channel. It
+just must never be sold as the app's privacy story, because it is not a thing the app
+does.
 
 ## The test, if it ever comes up
 

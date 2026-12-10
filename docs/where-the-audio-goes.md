@@ -77,8 +77,14 @@ own server. That is what every community project on this platform already does
 (`amazfit_audio_recorder` → Cloudflare Workers AI, `bip6-ideas` → whisper.cpp).
 
 It costs: a paid or self-hosted STT, extra latency, and the loss of the free system
-dictation. It buys: **audio that never touches Zepp.** For the compliance user, that is
-the whole product.
+dictation. It buys: **audio that never touches Zepp.** For a user who already runs their
+own server, that is the whole product.
+
+**But it cannot be the app's default.** The app is install-and-paste-a-URL; a LAN Whisper
+is an evening project, and most users would end up with a worse app for a privacy property
+they never asked for. So this stays a personal build and, at most, an opt-in mode for
+people who already have the infrastructure — never the default, and never the story the
+app tells about itself. Reasoning in full: `on-device-stt.md`.
 
 That is the same Recorder path already assessed for spoken replies
 (`audio-reply-feasibility.md`). One build, two features: the watch would both speak and
