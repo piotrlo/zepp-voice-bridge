@@ -84,6 +84,10 @@ That is the same Recorder path already assessed for spoken replies
 (`audio-reply-feasibility.md`). One build, two features: the watch would both speak and
 listen without the vendor in the middle.
 
+Do not expect the *phone* to do this transcription instead. On-device STT is good enough
+in 2026, but Zepp OS exposes no place to run it — see `on-device-stt.md` for the numbers
+and the architecture that closes the door.
+
 ## The test that would settle the phone leg
 
 Keep Bluetooth on, phone in airplane mode with Wi-Fi off, dictate into this app:
