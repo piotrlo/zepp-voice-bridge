@@ -39,6 +39,25 @@ Not recording length — **the wait**.
    budget. So the total wait is transcription + request, and only the second half is
    protected by `HTTP_TIMEOUT_MS`.
 
+## It is also fragile: fabric cancels it
+
+Observed by the owner on 2026-12-10: **when a sleeve falls onto the watch, the dictation
+is interrupted.** The dictation screen is a system surface with touch input, so any
+stray contact ends the utterance — it lands in `onCancel`, the app calls
+`deleteKeyboard()` and shows "Cancelled".
+
+This cannot be fixed from the app: the keyboard belongs to the system and never reaches
+the app's own touch handlers. It is a property of the input method, not a bug we own.
+
+Consequences:
+
+- **Wear short sleeves or a rolled cuff when filming.** A long sleeve is a take-killer,
+  and it is the kind of thing that ruins the tenth take, not the first.
+- Keep the wrist away from jacket edges, apron ties and headphones cable during the
+  proof shot.
+- It is good material for the video. "My sleeve can kill the sentence" is honest,
+  concrete and true, and it explains why the interface is a one-shot, not a session.
+
 ## What to measure next
 
 The numbers the video needs, none of which are known yet:
