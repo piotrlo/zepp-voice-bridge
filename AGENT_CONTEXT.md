@@ -6,7 +6,8 @@ Voice Bridge is a Zepp OS smartwatch app that captures voice input (speech-to-te
 
 - **App ID:** 1106856
 - **App Name:** Voice Bridge
-- **Repo:** https://github.com/piotrlo/zepp-voice-bridge (private)
+- **Repo:** https://github.com/piotrlo/zepp-voice-bridge (public — the store requires a public privacy-policy URL)
+- **Backlog:** planning lives in `piotrlo/zepp-voice-bridge-backlog` (private). Do not open planning issues in this repository.
 - **Author:** Piotr Loch
 - **Status:** v1.1.0 released on GitHub (tag `v1.1.0`); awaiting Zepp App Store review (package built by GitHub Actions, manual upload to Zepp Console pending).
 - **CI/CD:** GitHub Actions workflow (`.github/workflows/release.yml`) — on tag push, builds ZAB and creates GitHub Release.
