@@ -1,8 +1,8 @@
-# VoiceBridge v1.1.0 Specification (Zepp OS)
+# VoiceBridge v1.2.0 Specification (Zepp OS)
 
 ## 1. Product Goal
 
-VoiceBridge is a fast "voice-first" app for Amazfit smartwatches. On launch it immediately opens voice input, converts speech to text and displays the result on screen. The app then sends the text as a JSON POST to a configurable endpoint. v1.1 adds visual feedback (ARC spinner, full-screen response viewer), redesigned settings, and a test connection feature.
+VoiceBridge is a fast "voice-first" app for Amazfit smartwatches. On launch it immediately opens voice input, converts speech to text and displays the result on screen. The app then sends the text as a JSON POST to a configurable endpoint. v1.2 adds custom JSON body templates, configurable auth header name and extra headers, platform presets, stricter response validation and automated tests.
 
 ## 2. Scope
 
@@ -19,6 +19,14 @@ VoiceBridge is a fast "voice-first" app for Amazfit smartwatches. On launch it i
 - **Enhanced vibration feedback** — distinct haptic patterns for send start, success, and error,
 - **GitHub Actions CI/CD** — automated ZAB build and GitHub Release on tag push.
 
+### v1.2 additions:
+- **Custom JSON body template** with `{{text}}`, `{{sender}}`, `{{timestamp}}` placeholders (text/sender JSON-escaped; timestamp Unix seconds),
+- **Configurable auth header name** (`auth_header`, default `Authorization`) and **extra headers** (`extra_headers`, one `Name: Value` per line),
+- **Platform presets** in settings for n8n, Make, Zapier, Home Assistant, Slack webhook/API, Discord, Telegram, OpenAI Responses/Chat, Claude Messages and Gemini,
+- **HTTPS guard** for auth tokens and custom headers,
+- **Stricter response handling** — success only on HTTP 2xx; HTTP-200 `ok:false` / `success:false` bodies show an endpoint error,
+- **Automated Node tests** with local mock HTTP endpoint coverage.
+
 ### Does not include:
 - message history,
 - offline retry queue,
@@ -33,6 +41,7 @@ VoiceBridge is a fast "voice-first" app for Amazfit smartwatches. On launch it i
 - **Watch-phone communication:** `@zeppos/zml` (`BasePage`, `BaseSideService`, `BaseApp`).
 - **HTTP:** `this.httpRequest()` from `BasePage`, `this.fetch()` from `BaseSideService` (for test connection).
 - **HTTP timeout:** 10 seconds.
+- **Response rule:** only HTTP 200–299 is success; 3xx/4xx/5xx are errors; JSON `ok:false` or `success:false` with a 2xx status is an endpoint error.
 - **ARC animation:** recursive `setTimeout` updating `start_angle`/`end_angle` via `setProperty`, continues spinning for 800ms after success/error with final color.
 
 ## 4. Architecture
@@ -49,15 +58,20 @@ VoiceBridge is a fast "voice-first" app for Amazfit smartwatches. On launch it i
 
 The user provides the following in the app settings:
 - `endpoint_url` – webhook or API endpoint URL,
-- `auth_token` – full Authorization header value (e.g. `Bearer xxx`, `Basic yyy`). Empty = no auth header,
-- `payload_key` – JSON field name for the text (e.g. `message`),
-- `sender_id` – optional sender identifier,
-- `include_timestamp` – boolean toggle to add Unix timestamp to each request.
+- `auth_token` – full auth header value (e.g. `Bearer xxx`, `Basic yyy`, or raw API key). Empty = no auth header,
+- `auth_header` – header name that carries `auth_token` (default `Authorization`),
+- `extra_headers` – optional multiline `Name: Value` headers (blank lines and `#` comments ignored; `Content-Type` reserved),
+- `body_template` – optional JSON body template; non-empty template overrides the simple payload fields,
+- `payload_key` – JSON field name for the simple text payload (e.g. `message`),
+- `sender_id` – optional sender identifier (simple payload and `{{sender}}`),
+- `include_timestamp` – boolean toggle to add Unix timestamp to simple payloads,
+- `preset_id` – last selected platform preset in settings (UI convenience only).
 
-Settings sections (v1.1 redesign):
-- **📍 Endpoint** — URL + Authorization,
-- **📦 Payload** — JSON key + Sender ID + Timestamp toggle,
-- **🧪 Test Connection** — "Send Test POST" button with result status.
+Settings sections (v1.2):
+- **⚡ Preset** — Quick setup selector; applying a preset fills fields and clears `auth_token` (and webhook endpoint URL),
+- **📍 Endpoint** — URL, Auth Header Name, Auth Value, Extra Headers + HTTPS warnings,
+- **📦 Payload** — multiline JSON Template with validation, simple JSON Key / Sender ID / Timestamp fields,
+- **🧪 Test Connection** — "Send Test POST" (real request) with result status including HTTP-200 body errors.
 
 ## 6. Request Format
 
@@ -75,7 +89,11 @@ Default request:
 The `sender` field is optional and only included when `sender_id` is set.
 `timestamp` is only included when `include_timestamp` is enabled.
 
-## 7. User Flow (v1.1)
+Template request (when `body_template` is non-empty): placeholders `{{text}}` and `{{sender}}` are inserted as JSON-escaped string contents (inside quotes), `{{timestamp}}` as Unix seconds. The rendered body must parse as JSON; unknown placeholders and invalid header lines fail before sending with a configuration error.
+
+Headers: `Content-Type: application/json` is always added; `auth_token` is sent under `auth_header`; parsed `extra_headers` are added. Plain HTTP is refused when `auth_token` or `extra_headers` are configured.
+
+## 7. User Flow (v1.2)
 
 1. User launches VoiceBridge.
 2. App loads config from phone → shows "Setup Required" if no endpoint.
@@ -97,7 +115,10 @@ The `sender` field is optional and only included when `sender_id` is set.
 - With a valid endpoint configuration, an HTTP POST is executed.
 - "Show response" displays server reply as formatted JSON.
 - When voice input is unavailable, the app falls back to text keyboard.
-- Test Connection in settings sends a POST and shows the HTTP status.
+- Test Connection in settings sends a POST and shows the HTTP status or endpoint error.
+- Invalid JSON template, unknown placeholder or invalid extra header shows a configuration error instead of sending.
+- HTTP 3xx/4xx/5xx and HTTP-200 `ok:false`/`success:false` bodies show errors; only HTTP 2xx success shows **Sent**.
+- Automated `npm test` passes for payload/template/header/response helpers, presets and local mock endpoints.
 
 ## 9. Risks and Limitations
 
@@ -118,9 +139,9 @@ The `sender` field is optional and only included when `sender_id` is set.
 
 ```bash
 # After merging to main:
-git tag v1.1.0 -m "Voice Bridge 1.1.0"
-git push origin v1.1.0
-# GitHub Actions (release.yml) builds ZAB and creates GitHub Release
+git tag v1.2.0 -m "Voice Bridge 1.2.0"
+git push origin v1.2.0
+# GitHub Actions (release.yml) runs tests, builds ZAB and creates GitHub Release
 ```
 
 Download the `.zab` from the Release and upload to the Zepp Developer Console.

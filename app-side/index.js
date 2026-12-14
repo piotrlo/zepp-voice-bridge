@@ -1,9 +1,21 @@
 import { BaseSideService, settingsLib } from "@zeppos/zml/base-side"
-import { buildHeaders, buildPayload, validateEndpointUrl } from "./shared.js"
+import {
+  buildHeaders,
+  buildRequestBody,
+  getResponseBodyError,
+  getResponseBodyText,
+  getResponseStatus,
+  isSuccessStatus,
+  requiresHttps,
+  validateEndpointUrl
+} from "./shared.js"
 
 const DEFAULT_CONFIG = {
   endpoint_url: "",
   auth_token: "",
+  auth_header: "Authorization",
+  extra_headers: "",
+  body_template: "",
   payload_key: "message",
   sender_id: "",
   include_timestamp: false
@@ -30,7 +42,7 @@ function trimSetting(value, fallback) {
 /**
  * Builds endpoint configuration from phone settings with fallback defaults.
  *
- * @returns {{endpoint_url: string, auth_token: string, payload_key: string, sender_id: string, include_timestamp: boolean}}
+ * @returns {{endpoint_url: string, auth_token: string, auth_header: string, extra_headers: string, body_template: string, payload_key: string, sender_id: string, include_timestamp: boolean}}
  */
 function getConfig() {
   const includeTimestampRaw = settingsLib.getItem("include_timestamp")
@@ -38,6 +50,9 @@ function getConfig() {
   return {
     endpoint_url: trimSetting(settingsLib.getItem("endpoint_url"), DEFAULT_CONFIG.endpoint_url),
     auth_token: trimSetting(settingsLib.getItem("auth_token"), DEFAULT_CONFIG.auth_token),
+    auth_header: trimSetting(settingsLib.getItem("auth_header"), DEFAULT_CONFIG.auth_header),
+    extra_headers: trimSetting(settingsLib.getItem("extra_headers"), DEFAULT_CONFIG.extra_headers),
+    body_template: trimSetting(settingsLib.getItem("body_template"), DEFAULT_CONFIG.body_template),
     payload_key: trimSetting(settingsLib.getItem("payload_key"), DEFAULT_CONFIG.payload_key),
     sender_id: trimSetting(settingsLib.getItem("sender_id"), DEFAULT_CONFIG.sender_id),
     include_timestamp: includeTimestampRaw === "true" || includeTimestampRaw === true
@@ -79,7 +94,16 @@ AppSideService(
      * @returns {void}
      */
     onSettingsChange({ key, newValue }) {
-      if (key === "endpoint_url") {
+      if (
+        key === "endpoint_url" ||
+        key === "auth_token" ||
+        key === "auth_header" ||
+        key === "extra_headers" ||
+        key === "body_template" ||
+        key === "payload_key" ||
+        key === "sender_id" ||
+        key === "include_timestamp"
+      ) {
         setTestConnectionStatus("")
       }
       if (key === "test_connection_trigger" && newValue) {
@@ -110,8 +134,19 @@ AppSideService(
         return
       }
 
-      if (endpoint.isInsecureHttp && config.auth_token) {
-        setTestConnectionStatus("Use HTTPS with Authorization.")
+      if (endpoint.isInsecureHttp && requiresHttps(config)) {
+        setTestConnectionStatus("Use HTTPS with auth or custom headers.")
+        return
+      }
+
+      let requestHeaders
+      let requestBody
+      try {
+        requestHeaders = buildHeaders(config)
+        requestBody = buildRequestBody(TEST_MESSAGE, config)
+      } catch (error) {
+        const message = error && error.message ? error.message : "Invalid configuration"
+        setTestConnectionStatus(`Test failed: ${message}`)
         return
       }
 
@@ -122,16 +157,25 @@ AppSideService(
         const response = await this.fetch({
           url: endpoint.url,
           method: "POST",
-          headers: buildHeaders(config),
-          body: JSON.stringify(buildPayload(TEST_MESSAGE, config)),
+          headers: requestHeaders,
+          body: requestBody,
           timeout: HTTP_TEST_TIMEOUT_MS
         })
 
-        const statusCode =
-          response && typeof response.status === "number" ? response.status : 200
+        const statusCode = getResponseStatus(response)
+        const bodyError = getResponseBodyError(getResponseBodyText(response))
 
-        if (statusCode >= 400) {
-          setTestConnectionStatus(`Test failed: HTTP ${statusCode}`)
+        if (!isSuccessStatus(statusCode)) {
+          setTestConnectionStatus(
+            bodyError
+              ? `Test failed: HTTP ${statusCode} (${bodyError})`
+              : `Test failed: HTTP ${statusCode}`
+          )
+          return
+        }
+
+        if (bodyError) {
+          setTestConnectionStatus(`Test failed: HTTP ${statusCode} (${bodyError})`)
           return
         }
 
@@ -139,7 +183,12 @@ AppSideService(
       } catch (error) {
         const statusCode = error && typeof error.status === "number" ? error.status : null
         if (statusCode) {
-          setTestConnectionStatus(`Test failed: HTTP ${statusCode}`)
+          const bodyError = getResponseBodyError(getResponseBodyText(error))
+          setTestConnectionStatus(
+            bodyError
+              ? `Test failed: HTTP ${statusCode} (${bodyError})`
+              : `Test failed: HTTP ${statusCode}`
+          )
           return
         }
         setTestConnectionStatus("Test failed: no connection")

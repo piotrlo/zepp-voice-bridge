@@ -9,8 +9,8 @@ Voice Bridge is a Zepp OS smartwatch app that captures voice input (speech-to-te
 - **Repo:** https://github.com/piotrlo/zepp-voice-bridge (public — the store requires a public privacy-policy URL)
 - **Backlog:** planning lives in `piotrlo/zepp-voice-bridge-backlog` (private). Do not open planning issues in this repository.
 - **Author:** Piotr Loch
-- **Status:** v1.1.0 released on GitHub (tag `v1.1.0`); awaiting Zepp App Store review (package built by GitHub Actions, manual upload to Zepp Console pending).
-- **CI/CD:** GitHub Actions workflow (`.github/workflows/release.yml`) — on tag push, builds ZAB and creates GitHub Release.
+- **Status:** v1.2.0 submitted to Zepp Store review on 2026-12-15 (`dist/1106856-Voice_Bridge-1.2.0-20261215002318.zab`); v1.1.0 is approved in the store.
+- **CI/CD:** GitHub Actions workflow (`.github/workflows/release.yml`) — runs `npm test`, builds ZAB on push/tag and creates GitHub Release on tag push.
 
 ## Tech Stack
 
@@ -44,7 +44,11 @@ zepp-voice-bridge/
 ├── app-side/
 │   └── index.js            # Side service: GET_CONFIG + test connection handler
 ├── settings/
-│   └── index.js            # Companion settings UI (endpoint, auth, payload, test)
+│   ├── index.js            # Companion settings UI (presets, endpoint, headers, template, simple payload, test)
+│   └── presets.js          # Platform preset definitions
+├── tests/
+│   ├── shared.test.mjs     # Unit tests for payload/template/headers/response helpers/presets
+│   └── mock-endpoints.test.mjs # Local mock HTTP endpoint delivery tests
 ├── screenshots/             # App Store screenshots (360×360, circular)
 ├── assets/
 │   ├── icon.png
@@ -65,14 +69,20 @@ zepp-voice-bridge/
 
 ## Key Design Decisions
 
-### Authorization header is universal
-The `auth_token` settings field accepts the **full Authorization header value** (e.g. `Bearer xxx`, `Basic yyy`). The code sends it as-is – no prefix is hardcoded. If empty, the Authorization header is omitted entirely. This makes it compatible with Zapier, n8n, Home Assistant, LLM APIs, etc.
+### Auth header name and value
+`auth_header` defaults to `Authorization`; `auth_token` accepts the **full header value** (e.g. `Bearer xxx`, `Basic yyy`, or a raw API key). No prefix is hardcoded. If empty, the auth header is omitted. `extra_headers` adds `Name: Value` lines for headers such as `x-make-apikey`, `x-goog-api-key` and `anthropic-version`. Plain HTTP is refused when auth or extra headers are configured.
+
+### JSON body template
+`body_template` optionally overrides the legacy flat payload. Placeholders are `{{text}}` and `{{sender}}` (JSON-escaped string contents, inside quotes) and `{{timestamp}}` (Unix seconds). The rendered body must parse as JSON before sending; invalid placeholders/headers show a config error on watch and in settings.
+
+### Response semantics
+Only HTTP 2xx is success; 1xx/3xx/4xx/5xx are errors. HTTP-200 bodies with JSON `ok:false` or `success:false` (Slack, Telegram) show an endpoint error with the server message. Presets clear `auth_token` and webhook endpoint URLs to avoid sending secrets to a different destination.
 
 ### Screen adaptation
 All widget coordinates and sizes use `px()` from `@zos/utils` based on `designWidth: 336`. This auto-scales to different round screen devices.
 
 ### Error handling for HTTP responses
-The app distinguishes explicit HTTP failures (`4xx`, `5xx`) from connection errors. Status color and text communicate whether the failure is authorization/request related, server related, or connectivity related.
+The app distinguishes HTTP failures (3xx/4xx/5xx), body-level failures on HTTP 2xx, configuration errors, and connection errors. Status color and text communicate whether the failure is authorization/request related, server related, configuration related, or connectivity related.
 
 ### No hardcoded credentials
 Default config in `app-side/index.js` has empty `endpoint_url` and `auth_token`. User must configure via Zepp App settings.
@@ -105,14 +115,14 @@ npx zeus build
 
 ## Pending / Next Steps
 
-- [ ] Upload ZAB to Zepp Console and submit for review
-  - Download from GitHub Release: https://github.com/piotrlo/zepp-voice-bridge/releases
-  - Provide 3+ screenshots (360×360 transparent bg) from `screenshots/`
-  - Privacy Policy URL: https://github.com/piotrlo/zepp-voice-bridge/blob/main/PRIVACY_POLICY.md
+- [ ] Wait for Zepp Store review of v1.2.0 (submitted 2026-12-15)
+- [ ] Optional: test v1.2 presets on real watch hardware and live accounts
 - [ ] Future: OfflineQueue (persistent buffer), Multi-endpoint profiles, Complication trigger
 
 ### Completed
 
+- [x] v1.2.0: JSON body templates, custom auth header name and extra headers, platform presets, stricter response handling, password-safe presets, tests with local mock endpoints
+- [x] v1.2.0 package submitted to Zepp Store review (2026-12-15)
 - [x] v1.1.0 release: ARC spinner, full-screen response, settings redesign, test connection
 - [x] GitHub Actions: automated ZAB build and Release on tag push
 - [x] Enhanced vibration patterns for send/success/error

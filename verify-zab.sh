@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # verify-zab.sh - Skrypt walidacyjny dla paczek Zepp OS (.zab)
-# Wersja: 1.1.0
+# Wersja: 1.2.0
 # Przygotowane dla: Piotr L. (zepp-voice-bridge)
 
 PACKET_URL=$1

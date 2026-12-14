@@ -1,6 +1,6 @@
 # Privacy Policy – Voice Bridge
 
-**Last updated:** February 21, 2026
+**Last updated:** December 15, 2026
 
 ## Overview
 
@@ -25,9 +25,12 @@ The transcribed text is sent as an HTTP POST request to an endpoint URL configur
 The following settings are stored locally on the user's paired phone via Zepp App and are never sent to the developer:
 
 - **Endpoint URL** – the webhook address defined by the user
-- **Authorization token** – optional authentication header value
-- **JSON key** – the field name used in the request payload
+- **Auth header name and value** – optional header name (default `Authorization`) and token/API key value
+- **Extra headers** – optional additional HTTP header lines defined by the user
+- **JSON template** – optional body template with `{{text}}`, `{{sender}}` and `{{timestamp}}` placeholders
+- **JSON key** – the field name used in the simple request payload
 - **Sender identifier** – optional label included in the payload
+- **Timestamp toggle** – whether to include Unix seconds in the simple payload
 
 ## Data Storage
 

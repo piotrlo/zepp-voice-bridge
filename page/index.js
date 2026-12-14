@@ -3,7 +3,16 @@ import { createWidget, widget, prop, align, createKeyboard, inputType, deleteKey
 import { showToast } from "@zos/interaction"
 import { log, px } from "@zos/utils"
 import { vibrate, Vibrator, VIBRATOR_SCENE_TIMER } from "@zos/sensor"
-import { buildHeaders, buildPayload, validateEndpointUrl } from "./shared.js"
+import {
+  buildHeaders,
+  buildRequestBody,
+  getResponseBodyError,
+  getResponseBodyText,
+  getResponseStatus,
+  isSuccessStatus,
+  requiresHttps,
+  validateEndpointUrl
+} from "./shared.js"
 
 const logger = log.getLogger("VoiceBridge")
 const DESIGN_WIDTH = 336
@@ -772,34 +781,43 @@ Page(
       return raw.length > maxLength ? raw.slice(0, maxLength) + "..." : raw
     },
     /**
-     * Detects success markers in non-standard endpoint responses.
-     *
-     * @param {string} bodyText - Response payload as text.
-     * @returns {boolean} True when payload suggests successful processing.
-     */
-    isSuccessLikePayload(bodyText) {
-      if (!bodyText) {
-        return false
-      }
-
-      const normalized = bodyText.toLowerCase()
-      const hasOkTrue = normalized.includes('"ok":true') || normalized.includes('"ok":"true"')
-      const hasRunId = normalized.includes("runid")
-      return hasOkTrue || hasRunId
-    },
-    /**
      * Handles explicit HTTP status code errors.
      *
      * @param {number} statusCode - HTTP response code.
+     * @param {string} bodyError - Short server error detail, if any.
      * @returns {void}
      */
-    handleHttpErrorStatus(statusCode) {
+    handleHttpErrorStatus(statusCode, bodyError = "") {
       const is4xx = statusCode >= 400 && statusCode < 500
       const color = is4xx ? COLOR.ERROR_4XX : COLOR.ERROR_5XX
       this.resetResponseToggle()
       this.updateResponseCode(statusCode)
       this.updateStatus(`Error ${statusCode}`, color)
+      if (bodyError) {
+        this.resultWidget.setProperty(prop.MORE, { y: px(RESULT_TEXT_Y), h: px(250) })
+        this.resultWidget.setProperty(prop.TEXT, bodyError)
+        this.resultWidget.setProperty(prop.VISIBLE, 1)
+      }
       this.finishProgressArc(color)
+      vibrateError()
+      showToast({ content: "Error" })
+      this.updateButtons(true, true)
+    },
+    /**
+     * Handles HTTP-2xx responses whose body reports a failure (e.g. ok:false).
+     *
+     * @param {number} statusCode - HTTP status code.
+     * @param {string} bodyError - Short server error detail.
+     * @returns {void}
+     */
+    handleBodyError(statusCode, bodyError) {
+      this.resetResponseToggle()
+      this.updateResponseCode(statusCode)
+      this.updateStatus("Endpoint error", COLOR.ERROR_4XX)
+      this.resultWidget.setProperty(prop.MORE, { y: px(RESULT_TEXT_Y), h: px(250) })
+      this.resultWidget.setProperty(prop.TEXT, bodyError)
+      this.resultWidget.setProperty(prop.VISIBLE, 1)
+      this.finishProgressArc(COLOR.ERROR_4XX)
       vibrateError()
       showToast({ content: "Error" })
       this.updateButtons(true, true)
@@ -832,17 +850,21 @@ Page(
         this.resetResponseToggle()
         this.updateResponseCode("CFG")
         this.updateStatus("Invalid endpoint", COLOR.WARNING)
+        this.resultWidget.setProperty(prop.MORE, { y: px(RESULT_TEXT_Y), h: px(250) })
         this.resultWidget.setProperty(prop.TEXT, "Check Endpoint URL in settings.")
+        this.resultWidget.setProperty(prop.VISIBLE, 1)
         this.updateButtons(true, false)
         this.endAction()
         return
       }
-      if (endpoint.isInsecureHttp && config.auth_token) {
+      if (endpoint.isInsecureHttp && requiresHttps(config)) {
         this.resetResponseToggle()
         this.updateResponseCode("CFG")
         this.updateStatus("Use HTTPS", COLOR.WARNING)
-        this.resultWidget.setProperty(prop.TEXT, "Authorization requires HTTPS.")
-        showToast({ content: "Use HTTPS with token" })
+        this.resultWidget.setProperty(prop.MORE, { y: px(RESULT_TEXT_Y), h: px(250) })
+        this.resultWidget.setProperty(prop.TEXT, "Auth and custom headers require HTTPS.")
+        this.resultWidget.setProperty(prop.VISIBLE, 1)
+        showToast({ content: "Use HTTPS with headers" })
         this.updateButtons(true, false)
         this.endAction()
         return
@@ -850,8 +872,25 @@ Page(
       if (endpoint.isInsecureHttp) {
         showToast({ content: "HTTP not encrypted" })
       }
-      const requestBody = buildPayload(text, config)
-      const headers = buildHeaders(config)
+
+      let requestHeaders
+      let requestBody
+      try {
+        requestHeaders = buildHeaders(config)
+        requestBody = buildRequestBody(text, config)
+      } catch (error) {
+        const message = error && error.message ? error.message : "Invalid settings"
+        this.resetResponseToggle()
+        this.updateResponseCode("CFG")
+        this.updateStatus("Invalid settings", COLOR.WARNING)
+        this.resultWidget.setProperty(prop.MORE, { y: px(RESULT_TEXT_Y), h: px(250) })
+        this.resultWidget.setProperty(prop.TEXT, message)
+        this.resultWidget.setProperty(prop.VISIBLE, 1)
+        showToast({ content: "Check settings" })
+        this.updateButtons(true, false)
+        this.endAction()
+        return
+      }
 
       this.updateStatus("Sending...", COLOR.NEUTRAL)
       this.resultWidget.setProperty(prop.VISIBLE, 0)
@@ -862,14 +901,21 @@ Page(
       this.httpRequest({
         url: endpoint.url,
         method: "POST",
-        headers,
-        body: JSON.stringify(requestBody),
+        headers: requestHeaders,
+        body: requestBody,
         timeout: HTTP_TIMEOUT_MS
       })
         .then((response) => {
-          const statusCode = response && typeof response.status === "number" ? response.status : 200
-          if (statusCode >= 400) {
-            this.handleHttpErrorStatus(statusCode)
+          const statusCode = getResponseStatus(response)
+          const bodyText = getResponseBodyText(response)
+          const bodyError = getResponseBodyError(bodyText)
+          if (!isSuccessStatus(statusCode)) {
+            this.handleHttpErrorStatus(statusCode, bodyError)
+            this.endAction()
+            return
+          }
+          if (bodyError) {
+            this.handleBodyError(statusCode, bodyError)
             this.endAction()
             return
           }
@@ -885,7 +931,10 @@ Page(
         .catch((error) => {
           logger.error("Send error", JSON.stringify(error))
           if (error && typeof error.status === "number") {
-            this.handleHttpErrorStatus(error.status)
+            this.handleHttpErrorStatus(
+            error.status,
+            getResponseBodyError(getResponseBodyText(error))
+          )
             this.endAction()
             return
           }
