@@ -9,7 +9,7 @@ Voice Bridge is a Zepp OS smartwatch app that captures voice input (speech-to-te
 - **Repo:** https://github.com/piotrlo/zepp-voice-bridge (public — the store requires a public privacy-policy URL)
 - **Backlog:** planning lives in `piotrlo/zepp-voice-bridge-backlog` (private). Do not open planning issues in this repository.
 - **Author:** Piotr Loch
-- **Status:** v1.2.0 submitted to Zepp Store review on 2026-12-15 (`dist/1106856-Voice_Bridge-1.2.0-20261215002318.zab`); v1.1.0 is approved in the store.
+- **Status:** v1.2.0 submitted to Zepp Store review on 2026-12-15 (`dist/1106856-Voice_Bridge-1.2.0-20261215002318.zab`); v1.1.0 is approved in the store. v1.3.0 is on branch `feat/v1.3-quick-entry` for watch testing; not submitted to the store.
 - **CI/CD:** GitHub Actions workflow (`.github/workflows/release.yml`) — runs `npm test`, builds ZAB on push/tag and creates GitHub Release on tag push.
 
 ## Tech Stack
@@ -41,6 +41,10 @@ zepp-voice-bridge/
 ├── .gitignore
 ├── page/
 │   └── index.js            # Main UI: voice input → ARC spinner → response viewer
+├── secondary-widget/
+│   └── index.js            # Quick-entry widget (full screen, tap → page/index)
+├── app-widget/
+│   └── index.js            # Negative-screen shortcut card (tap → page/index)
 ├── app-side/
 │   └── index.js            # Side service: GET_CONFIG + test connection handler
 ├── settings/
@@ -48,7 +52,10 @@ zepp-voice-bridge/
 │   └── presets.js          # Platform preset definitions
 ├── tests/
 │   ├── shared.test.mjs     # Unit tests for payload/template/headers/response helpers/presets
-│   └── mock-endpoints.test.mjs # Local mock HTTP endpoint delivery tests
+│   ├── mock-endpoints.test.mjs # Local mock HTTP endpoint delivery tests
+│   └── quick-entry.test.mjs # Widget/card registration and preview checks
+├── docs/
+│   └── quick-entry.md      # Entry points and 1.3 testing checklist
 ├── screenshots/             # App Store screenshots (360×360, circular)
 ├── assets/
 │   ├── icon.png
@@ -84,6 +91,9 @@ All widget coordinates and sizes use `px()` from `@zos/utils` based on `designWi
 ### Error handling for HTTP responses
 The app distinguishes HTTP failures (3xx/4xx/5xx), body-level failures on HTTP 2xx, configuration errors, and connection errors. Status color and text communicate whether the failure is authorization/request related, server related, configuration related, or connectivity related.
 
+### Quick entry
+1.3 registers a SecondaryWidget (full-screen quick-entry widget left of watchface) and an AppWidget (negative-screen shortcut card). Both use `push({ url: "page/index" })` on tap; the main page then loads config and opens voice input. The widget preview is `assets/gt.r/preview.png`. See `docs/quick-entry.md`. Auto-starting Zepp OS dictation microphone is not possible; `createKeyboard` has no auto-start option.
+
 ### No hardcoded credentials
 Default config in `app-side/index.js` has empty `endpoint_url` and `auth_token`. User must configure via Zepp App settings.
 
@@ -116,13 +126,16 @@ npx zeus build
 ## Pending / Next Steps
 
 - [ ] Wait for Zepp Store review of v1.2.0 (submitted 2026-12-15)
-- [ ] Optional: test v1.2 presets on real watch hardware and live accounts
+- [ ] Test v1.3.0 on watch from branch `feat/v1.3-quick-entry` (widget/card entry, settings layout, existing send flow)
+- [ ] After successful watch test: submit v1.3.0 to Zepp Store
+- [ ] Optional: test presets on live accounts
 - [ ] Future: OfflineQueue (persistent buffer), Multi-endpoint profiles, Complication trigger
 
 ### Completed
 
 - [x] v1.2.0: JSON body templates, custom auth header name and extra headers, platform presets, stricter response handling, password-safe presets, tests with local mock endpoints
 - [x] v1.2.0 package submitted to Zepp Store review (2026-12-15)
+- [x] v1.3.0 branch: SecondaryWidget quick-entry widget, AppWidget shortcut card, preview image, settings layout polish, quick-entry tests and docs
 - [x] v1.1.0 release: ARC spinner, full-screen response, settings redesign, test connection
 - [x] GitHub Actions: automated ZAB build and Release on tag push
 - [x] Enhanced vibration patterns for send/success/error

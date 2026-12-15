@@ -1,8 +1,8 @@
-# VoiceBridge v1.2.0 Specification (Zepp OS)
+# VoiceBridge v1.3.0 Specification (Zepp OS)
 
 ## 1. Product Goal
 
-VoiceBridge is a fast "voice-first" app for Amazfit smartwatches. On launch it immediately opens voice input, converts speech to text and displays the result on screen. The app then sends the text as a JSON POST to a configurable endpoint. v1.2 adds custom JSON body templates, configurable auth header name and extra headers, platform presets, stricter response validation and automated tests.
+VoiceBridge is a fast "voice-first" app for Amazfit smartwatches. On launch it immediately opens voice input, converts speech to text and displays the result on screen. The app then sends the text as a JSON POST to a configurable endpoint. v1.2 adds custom JSON body templates, configurable auth header name and extra headers, platform presets, stricter response validation and automated tests. v1.3 adds quick-entry SecondaryWidget and Shortcut Card (AppWidget) pages plus settings layout polish.
 
 ## 2. Scope
 
@@ -27,6 +27,12 @@ VoiceBridge is a fast "voice-first" app for Amazfit smartwatches. On launch it i
 - **Stricter response handling** — success only on HTTP 2xx; HTTP-200 `ok:false` / `success:false` bodies show an endpoint error,
 - **Automated Node tests** with local mock HTTP endpoint coverage.
 
+### v1.3 additions:
+- **SecondaryWidget** (`secondary-widget/index.js`) — full-screen quick-entry widget with asset-free microphone graphic and `Tap to dictate`; taps push to `page/index`,
+- **AppWidget / Shortcut Card** (`app-widget/index.js`) — compact negative-screen card with microphone circle, title and `Tap to dictate`; taps push to `page/index`,
+- **Widget preview** — `assets/gt.r/preview.png` (480×480) and localized preview copies,
+- **Settings layout polish** — shorter sections, colored notes and statuses, and simple payload fields hidden while a JSON template is active with a `Use simple JSON payload` switch.
+
 ### Does not include:
 - message history,
 - offline retry queue,
@@ -42,6 +48,7 @@ VoiceBridge is a fast "voice-first" app for Amazfit smartwatches. On launch it i
 - **HTTP:** `this.httpRequest()` from `BasePage`, `this.fetch()` from `BaseSideService` (for test connection).
 - **HTTP timeout:** 10 seconds.
 - **Response rule:** only HTTP 200–299 is success; 3xx/4xx/5xx are errors; JSON `ok:false` or `success:false` with a 2xx status is an endpoint error.
+- **Quick-entry pages:** SecondaryWidget and AppWidget use `@zos/router` `push({ url: "page/index" })` on click and do not require extra permissions.
 - **ARC animation:** recursive `setTimeout` updating `start_angle`/`end_angle` via `setProperty`, continues spinning for 800ms after success/error with final color.
 
 ## 4. Architecture
@@ -118,7 +125,8 @@ Headers: `Content-Type: application/json` is always added; `auth_token` is sent 
 - Test Connection in settings sends a POST and shows the HTTP status or endpoint error.
 - Invalid JSON template, unknown placeholder or invalid extra header shows a configuration error instead of sending.
 - HTTP 3xx/4xx/5xx and HTTP-200 `ok:false`/`success:false` bodies show errors; only HTTP 2xx success shows **Sent**.
-- Automated `npm test` passes for payload/template/header/response helpers, presets and local mock endpoints.
+- Automated `npm test` passes for payload/template/header/response helpers, presets, local mock endpoints, widget registration and preview dimensions.
+- Widget and shortcut card are registered in `app.json` and tapping either opens `page/index`.
 
 ## 9. Risks and Limitations
 

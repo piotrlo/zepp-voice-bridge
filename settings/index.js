@@ -5,7 +5,7 @@ import { PRESETS, getPreset } from "./presets.js"
  * Shared section style for visual grouping in settings.
  */
 const SECTION_STYLE = {
-  marginBottom: "16px"
+  marginBottom: "14px"
 }
 
 /**
@@ -23,9 +23,33 @@ const HEADER_TEXT_STYLE = {
  */
 const FOOTER_TEXT_STYLE = {
   fontSize: "11px",
-  color: "#9ca3af",
+  color: "#6b7280",
   lineHeight: "16px",
   marginTop: "4px"
+}
+
+/**
+ * Accent note style for preset descriptions and payload mode.
+ */
+const NOTE_STYLE = {
+  fontSize: "12px",
+  color: "#1d4ed8",
+  lineHeight: "17px",
+  marginTop: "6px",
+  padding: "8px",
+  borderRadius: "8px",
+  background: "#eff6ff"
+}
+
+/**
+ * Bold mode indicator in the body section.
+ */
+const MODE_TEXT_STYLE = {
+  fontSize: "12px",
+  fontWeight: "bold",
+  color: "#1d4ed8",
+  lineHeight: "18px",
+  marginBottom: "8px"
 }
 
 /**
@@ -33,10 +57,10 @@ const FOOTER_TEXT_STYLE = {
  */
 const WARNING_STYLE = {
   fontSize: "12px",
-  color: "#c2410c",
+  color: "#b45309",
   lineHeight: "18px",
-  marginTop: "8px",
-  marginBottom: "4px"
+  marginTop: "6px",
+  marginBottom: "2px"
 }
 
 /**
@@ -57,12 +81,24 @@ const INPUT_SUB_STYLE = {
 }
 
 /**
- * Status text style for test connection results.
+ * Base status text style for test connection results.
  */
 const TEST_STATUS_STYLE = {
   fontSize: "12px",
   color: "#4b5563",
   lineHeight: "18px",
+  marginTop: "8px",
+  fontWeight: "bold"
+}
+
+/**
+ * Secondary button style for low-emphasis actions.
+ */
+const SECONDARY_BUTTON_STYLE = {
+  fontSize: "13px",
+  borderRadius: "8px",
+  background: "#e5e7eb",
+  color: "#111827",
   marginTop: "8px"
 }
 
@@ -147,7 +183,36 @@ function templateUsesTextPlaceholder(template) {
  * @returns {boolean}
  */
 function hasSecretHeaders(config) {
-  return Boolean(String(config.auth_token || "").trim() || String(config.extra_headers || "").trim())
+  return Boolean(
+    String(config.auth_token || "").trim() || String(config.extra_headers || "").trim()
+  )
+}
+
+/**
+ * Returns status text style colored by outcome.
+ *
+ * @param {string} status - Stored test connection status.
+ * @returns {object}
+ */
+function getTestStatusStyle(status) {
+  if (!status) {
+    return TEST_STATUS_STYLE
+  }
+  if (status.startsWith("Test OK")) {
+    return { ...TEST_STATUS_STYLE, color: "#15803d" }
+  }
+  if (status.startsWith("Sending") || status.startsWith("Test already")) {
+    return { ...TEST_STATUS_STYLE, color: "#1d4ed8" }
+  }
+  if (
+    status.startsWith("Test failed") ||
+    status.includes("Invalid") ||
+    status.startsWith("Use HTTPS") ||
+    status.startsWith("Add an endpoint")
+  ) {
+    return { ...TEST_STATUS_STYLE, color: "#b91c1c" }
+  }
+  return TEST_STATUS_STYLE
 }
 
 /**
@@ -188,6 +253,18 @@ function applyPreset(settingsStorage, presetId) {
 }
 
 /**
+ * Clears the JSON template so the simple payload fields become active.
+ *
+ * @param {{setItem: (key: string, value: unknown) => void}} settingsStorage - Zepp settings storage.
+ * @returns {void}
+ */
+function useSimplePayload(settingsStorage) {
+  settingsStorage.setItem("body_template", "")
+  settingsStorage.setItem("preset_id", "custom")
+  clearTestConnectionStatus(settingsStorage)
+}
+
+/**
  * Renders application settings for Voice Bridge.
  *
  * @returns {void}
@@ -202,8 +279,9 @@ AppSettingsPage({
     const endpointError = endpointUrl && !endpointCheck.isValid ? "Invalid endpoint URL." : ""
     const headersError = getHeadersError(config)
     const templateError = getTemplateError(config)
+    const hasTemplate = Boolean(String(config.body_template || "").trim())
     const showMissingTextNote =
-      !templateError && !templateUsesTextPlaceholder(config.body_template)
+      hasTemplate && !templateError && !templateUsesTextPlaceholder(config.body_template)
     const selectedPresetId = String(props.settingsStorage.getItem("preset_id") || "custom")
     const selectedPreset = getPreset(selectedPresetId)
     const testStatus = String(props.settingsStorage.getItem("test_connection_status") || "").trim()
@@ -211,7 +289,7 @@ AppSettingsPage({
     return Section({}, [
       Section(
         {
-          title: "⚡ Preset",
+          title: "⚡ Quick Setup",
           style: SECTION_STYLE
         },
         [
@@ -220,10 +298,10 @@ AppSettingsPage({
               paragraph: true,
               style: HEADER_TEXT_STYLE
             },
-            "Fill endpoint, headers and body for a platform. Presets clear Auth Value so re-enter your secret after choosing."
+            "Choose a platform to fill connection, headers and body. Presets clear Auth Value so re-enter your secret after choosing."
           ),
           Select({
-            label: "Quick setup",
+            label: "Platform",
             title: "Choose preset",
             value: selectedPresetId,
             options: [
@@ -239,7 +317,7 @@ AppSettingsPage({
                 Text(
                   {
                     paragraph: true,
-                    style: HEADER_TEXT_STYLE
+                    style: NOTE_STYLE
                   },
                   selectedPreset.description
                 )
@@ -249,7 +327,7 @@ AppSettingsPage({
       ),
       Section(
         {
-          title: "📍 Endpoint",
+          title: "🔗 Connection",
           style: SECTION_STYLE
         },
         [
@@ -258,13 +336,13 @@ AppSettingsPage({
               paragraph: true,
               style: HEADER_TEXT_STYLE
             },
-            "Where to send your voice transcript."
+            "Endpoint and optional authentication."
           ),
           TextInput({
             label: "Endpoint URL",
             settingsKey: "endpoint_url",
             placeholder: "https://example.com/webhook",
-            sublabel: "HTTPS required in production",
+            sublabel: "Webhook or API URL. Use HTTPS when sending credentials",
             labelStyle: INPUT_LABEL_STYLE,
             subStyle: INPUT_SUB_STYLE,
             onChange() {
@@ -278,18 +356,9 @@ AppSettingsPage({
                     paragraph: true,
                     style: WARNING_STYLE
                   },
-                  "⚠️ HTTP is not encrypted"
-                )
-              ]
-            : []),
-          ...(showSecretsHttpWarning
-            ? [
-                Text(
-                  {
-                    paragraph: true,
-                    style: WARNING_STYLE
-                  },
-                  "⚠️ Plain HTTP cannot send auth or custom headers"
+                  showSecretsHttpWarning
+                    ? "⚠️ Plain HTTP cannot send auth or custom headers"
+                    : "⚠️ HTTP is not encrypted"
                 )
               ]
             : []),
@@ -305,10 +374,10 @@ AppSettingsPage({
               ]
             : []),
           TextInput({
-            label: "Auth Header Name",
-            settingsKey: "auth_header",
-            placeholder: "Authorization",
-            sublabel: "Header that carries Auth Value (default Authorization)",
+            label: "Auth Value",
+            settingsKey: "auth_token",
+            placeholder: "Bearer your-token or raw API key",
+            sublabel: "Full header value (e.g. Bearer sk-... or raw API key). HTTPS only",
             labelStyle: INPUT_LABEL_STYLE,
             subStyle: INPUT_SUB_STYLE,
             onChange() {
@@ -316,10 +385,10 @@ AppSettingsPage({
             }
           }),
           TextInput({
-            label: "Auth Value",
-            settingsKey: "auth_token",
-            placeholder: "Bearer your-token or raw API key",
-            sublabel: "Full header value (e.g. Bearer sk-... or x-api-key value). HTTPS only",
+            label: "Auth Header Name",
+            settingsKey: "auth_header",
+            placeholder: "Authorization",
+            sublabel: "Default Authorization. Use x-api-key, x-make-apikey or x-goog-api-key when needed",
             labelStyle: INPUT_LABEL_STYLE,
             subStyle: INPUT_SUB_STYLE,
             onChange() {
@@ -354,24 +423,26 @@ AppSettingsPage({
       ),
       Section(
         {
-          title: "📦 Payload",
+          title: "📝 Message Body",
           style: SECTION_STYLE
         },
         [
           Text(
             {
               paragraph: true,
-              style: HEADER_TEXT_STYLE
+              style: MODE_TEXT_STYLE
             },
-            "Customize the JSON body sent to your endpoint."
+            hasTemplate ? "Mode: custom JSON template" : "Mode: simple JSON payload"
           ),
           TextInput({
             label: "JSON Template",
             settingsKey: "body_template",
             multiline: true,
-            rows: 5,
+            rows: hasTemplate ? 6 : 4,
             placeholder: "{\"message\":\"{{text}}\"}",
-            sublabel: "Optional. Overrides simple fields below when non-empty",
+            sublabel: hasTemplate
+              ? "Overrides the simple fields while non-empty"
+              : "Optional. Enter a template to replace the simple fields below",
             labelStyle: INPUT_LABEL_STYLE,
             subStyle: INPUT_SUB_STYLE,
             onChange() {
@@ -407,46 +478,51 @@ AppSettingsPage({
             },
             "Placeholders: {{text}}, {{sender}}, {{timestamp}}. Wrap text/sender in quotes; timestamp is Unix seconds."
           ),
-          Text(
-            {
-              paragraph: true,
-              style: HEADER_TEXT_STYLE
-            },
-            "Simple payload (used when JSON Template is empty):"
-          ),
-          TextInput({
-            label: "JSON Key",
-            settingsKey: "payload_key",
-            placeholder: "message",
-            sublabel: "Field name for the transcribed text",
-            labelStyle: INPUT_LABEL_STYLE,
-            subStyle: INPUT_SUB_STYLE,
-            onChange() {
-              clearTestConnectionStatus(props.settingsStorage)
-            }
-          }),
-          TextInput({
-            label: "Sender ID",
-            settingsKey: "sender_id",
-            placeholder: "watch-user",
-            sublabel: "Optional label identifying the sender; also fills {{sender}}",
-            labelStyle: INPUT_LABEL_STYLE,
-            subStyle: INPUT_SUB_STYLE,
-            onChange() {
-              clearTestConnectionStatus(props.settingsStorage)
-            }
-          }),
-          Toggle({
-            label: "Include Timestamp",
-            settingsKey: "include_timestamp"
-          }),
-          Text(
-            {
-              paragraph: true,
-              style: FOOTER_TEXT_STYLE
-            },
-            "Adds Unix timestamp (seconds) to simple payloads. {{timestamp}} always resolves in templates."
-          )
+          ...(hasTemplate
+            ? [
+                Button({
+                  label: "Use simple JSON payload",
+                  style: SECONDARY_BUTTON_STYLE,
+                  onClick() {
+                    useSimplePayload(props.settingsStorage)
+                  }
+                })
+              ]
+            : [
+                TextInput({
+                  label: "JSON Key",
+                  settingsKey: "payload_key",
+                  placeholder: "message",
+                  sublabel: "Field name for the transcribed text",
+                  labelStyle: INPUT_LABEL_STYLE,
+                  subStyle: INPUT_SUB_STYLE,
+                  onChange() {
+                    clearTestConnectionStatus(props.settingsStorage)
+                  }
+                }),
+                TextInput({
+                  label: "Sender ID",
+                  settingsKey: "sender_id",
+                  placeholder: "watch-user",
+                  sublabel: "Optional label; also fills {{sender}}",
+                  labelStyle: INPUT_LABEL_STYLE,
+                  subStyle: INPUT_SUB_STYLE,
+                  onChange() {
+                    clearTestConnectionStatus(props.settingsStorage)
+                  }
+                }),
+                Toggle({
+                  label: "Include Timestamp",
+                  settingsKey: "include_timestamp"
+                }),
+                Text(
+                  {
+                    paragraph: true,
+                    style: FOOTER_TEXT_STYLE
+                  },
+                  "Adds Unix timestamp (seconds) to simple payloads. {{timestamp}} always resolves in templates."
+                )
+              ])
         ]
       ),
       Section(
@@ -460,7 +536,7 @@ AppSettingsPage({
               paragraph: true,
               style: HEADER_TEXT_STYLE
             },
-            "Send a real test POST from the phone. On Slack, Telegram or AI APIs this posts a message or may cost a request."
+            "Sends a real test POST from the phone. Slack, Telegram and AI APIs may post a message or cost a request."
           ),
           Button({
             label: "Send Test POST",
@@ -480,7 +556,7 @@ AppSettingsPage({
                 Text(
                   {
                     paragraph: true,
-                    style: TEST_STATUS_STYLE
+                    style: getTestStatusStyle(testStatus)
                   },
                   testStatus
                 )
@@ -494,6 +570,13 @@ AppSettingsPage({
             "Reopen Voice Bridge on the watch after saving settings."
           )
         ]
+      ),
+      Text(
+        {
+          paragraph: true,
+          style: FOOTER_TEXT_STYLE
+        },
+        "Voice Bridge 1.3.0 · Credentials require HTTPS"
       )
     ])
   }

@@ -5,12 +5,12 @@
     "appType": "app",
     "appName": "Voice Bridge",
     "version": {
-      "code": 3,
-      "name": "1.2.0"
+      "code": 4,
+      "name": "1.3.0"
     },
     "icon": "icon.png",
     "vender": "Piotr Loch",
-    "description": "Dictate on your Amazfit watch and send text to any HTTPS endpoint as JSON. Presets, custom JSON body templates and custom auth/extra headers for webhooks, Slack, Discord, Telegram, OpenAI, Claude and Gemini. Requires Zepp App on a paired phone for settings and HTTP delivery. No message history is stored on the watch."
+    "description": "Dictate on your Amazfit watch and send text to any HTTPS endpoint as JSON. Presets, custom JSON body templates and custom auth/extra headers for webhooks, Slack, Discord, Telegram, OpenAI, Claude and Gemini. Quick-entry widget and shortcut card included. Requires Zepp App on a paired phone for settings and HTTP delivery. No message history is stored on the watch."
   },
   "permissions": [
     "device:os.keyboard"
@@ -36,6 +36,39 @@
         },
         "setting": {
           "path": "settings/index"
+        },
+        "app-widget": {
+          "widgets": [
+            {
+              "path": "app-widget/index",
+              "icon": "icon.png",
+              "name": "Voice Bridge",
+              "runtime": {
+                "type": "js"
+              }
+            }
+          ]
+        },
+        "secondary-widget": {
+          "widgets": [
+            {
+              "path": "secondary-widget/index",
+              "icon": "icon.png",
+              "preview": "preview.png",
+              "name": "Voice Bridge",
+              "runtime": {
+                "type": "js"
+              },
+              "i18n": {
+                "en-US": {
+                  "name": "Voice Bridge"
+                },
+                "pl-PL": {
+                  "name": "Voice Bridge"
+                }
+              }
+            }
+          ]
         }
       },
       "platforms": [
@@ -48,10 +81,24 @@
   },
   "i18n": {
     "en-US": {
-      "appName": "Voice Bridge"
+      "appName": "Voice Bridge",
+      "app-widget": {
+        "widgets": [
+          {
+            "name": "Voice Bridge"
+          }
+        ]
+      }
     },
     "pl-PL": {
-      "appName": "Voice Bridge"
+      "appName": "Voice Bridge",
+      "app-widget": {
+        "widgets": [
+          {
+            "name": "Voice Bridge"
+          }
+        ]
+      }
     }
   },
   "defaultLanguage": "en-US"

@@ -36,7 +36,16 @@ The watch captures speech, Zepp OS converts it to text, and the app sends it thr
 
 Presets fill fields and clear **Auth Value** so a secret from a previous endpoint is not sent to the new destination. Re-enter your token or API key after selecting a preset. For webhook platforms the endpoint URL is also cleared because each webhook has its own URL.
 
-> **Tip:** Assign Voice Bridge to a hardware shortcut (e.g. double-press the bottom button). This way you can quickly capture a thought on the go — press, speak, done.
+> **Tip:** Assign Voice Bridge to a hardware shortcut (e.g. double-press the bottom button), a widget left of the watchface, or a shortcut card on the negative screen. See [Quick entry points](docs/quick-entry.md).
+
+## Quick Entry Points
+
+- **Widget (SecondaryWidget):** swipe left from the watchface → **Tap to dictate**. Add it in the watch settings under Preferences → Widget (where supported).
+- **Shortcut Card (AppWidget):** swipe right from the watchface (negative screen) → **Voice Bridge / Tap to dictate**. Add it from the negative screen settings.
+- **Hardware buttons:** configure the lower button or long-press side button in watch settings where supported.
+- **App list:** always available as a fallback.
+
+Tapping the widget or card opens the main Voice Bridge page and starts the normal voice input flow. The Zepp OS microphone still needs its one system tap; see [docs/quick-entry.md](docs/quick-entry.md) for details and the testing checklist.
 
 ## Configuration
 
@@ -132,6 +141,13 @@ Also worth checking before you blame the network:
 - Reopen the mini program on the watch after saving settings — an instance already running keeps the old values.
 - If **Test Connection** reports a header error or a template error, check the settings warnings and remove invalid `Name: Value` lines or fix the JSON template.
 
+### Widget or shortcut card does not appear
+
+- Some watches do not support SecondaryWidget. Check the watch settings or device specification.
+- Add the widget manually: **Settings → Preferences → Widget → Add** (wording varies).
+- Add the shortcut card from the bottom of the negative screen: settings icon → add **Voice Bridge**.
+- Reinstall/update the app after upgrading; opening app settings once can also help Zepp App refresh widget metadata.
+
 ## ZAB Package Validation
 
 After `bun run build`, verify the `.zab` archive before sideload or store upload:
@@ -148,7 +164,16 @@ The script fails if `manifest.json` or `assets/icon.png` (124×124 device menu i
 npm test
 ```
 
-The suite checks legacy payloads, JSON templates and escaping, header parsing/validation, URL and response helpers, all presets, and sends preset requests to a local mock HTTP server. It does not test live third-party accounts or watch hardware.
+The suite checks legacy payloads, JSON templates and escaping, header parsing/validation, URL and response helpers, all presets, widget/card registration and preview dimensions, and sends preset requests to a local mock HTTP server. It does not test live third-party accounts or watch hardware.
+
+## What's New in v1.3
+
+| Feature | Description |
+|---------|-------------|
+| **Quick-entry widget** | SecondaryWidget with microphone graphic and "Tap to dictate" that opens the main page |
+| **Shortcut card** | AppWidget card on the negative screen that opens the main page |
+| **Settings layout polish** | Shorter sections, colored preset/mode notes, status-colored Test Connection result, and simple payload fields hidden while a JSON template is active |
+| **Simple payload switch** | "Use simple JSON payload" button clears the template and restores the simple fields |
 
 ## What's New in v1.2
 
@@ -168,14 +193,14 @@ v1.1 added the ARC progress indicator, full-screen response viewer, redesigned s
 
 - Amazfit watch running **Zepp OS 4.0+** (API Level 4.0)
 - Zepp App on paired phone
-- Tested on: Amazfit Active 2 NFC (v1.1); v1.2 automated tests run locally
+- Tested on: Amazfit Active 2 NFC (v1.1); v1.2 and v1.3 automated tests run locally; v1.3 requires watch testing
 
 ## Release Process
 
 ```bash
 # After merging to main:
-git tag v1.2.0 -m "Voice Bridge 1.2.0"
-git push origin v1.2.0
+git tag v1.3.0 -m "Voice Bridge 1.3.0"
+git push origin v1.3.0
 # GitHub Actions builds the package and creates a Release automatically
 ```
 
