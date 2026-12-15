@@ -74,11 +74,11 @@ The user provides the following in the app settings:
 - `include_timestamp` – boolean toggle to add Unix timestamp to simple payloads,
 - `preset_id` – last selected platform preset in settings (UI convenience only).
 
-Settings sections (v1.2):
-- **⚡ Preset** — Quick setup selector; applying a preset fills fields and clears `auth_token` (and webhook endpoint URL),
-- **📍 Endpoint** — URL, Auth Header Name, Auth Value, Extra Headers + HTTPS warnings,
-- **📦 Payload** — multiline JSON Template with validation, simple JSON Key / Sender ID / Timestamp fields,
-- **🧪 Test Connection** — "Send Test POST" (real request) with result status including HTTP-200 body errors.
+Settings sections (v1.3):
+- **⚡ Quick Setup** — platform selector; applying a preset fills fields and clears `auth_token` (and webhook endpoint URL),
+- **🔗 Connection** — URL, Auth Value, Auth Header Name, Extra Headers + HTTPS warnings,
+- **📝 Message Body** — mode label, multiline JSON Template with validation, footer help, and either the `Use simple JSON payload` switch (template active) or simple JSON Key / Sender ID / Timestamp fields (template empty),
+- **🧪 Test Connection** — "Send Test POST" (real request) with color-coded status including HTTP-200 body errors.
 
 ## 6. Request Format
 

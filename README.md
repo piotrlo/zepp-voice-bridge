@@ -8,7 +8,7 @@ You speak into the watch, the text is transcribed by Zepp OS, and the app sends 
 
 Platform presets fill the documented request shape for **n8n**, **Make**, **Zapier**, **Home Assistant**, **Slack Incoming Webhooks**, **Slack Bot API**, **Discord webhooks**, **Telegram Bot API**, **OpenAI Responses/Chat**, **Claude Messages** and **Google Gemini**. Presets are convenience templates, not live-account verification; see [docs/integrations-audit.md](docs/integrations-audit.md) for requirements and caveats.
 
-For any other service, use a custom JSON template and headers if your endpoint accepts a POST with a JSON body.
+Other endpoints work if they accept a JSON POST; use a custom template and headers when the service needs them.
 
 ## Screenshots
 
@@ -45,7 +45,7 @@ Presets fill fields and clear **Auth Value** so a secret from a previous endpoin
 - **Hardware buttons:** configure the lower button or long-press side button in watch settings where supported.
 - **App list:** always available as a fallback.
 
-Tapping the widget or card opens the main Voice Bridge page and starts the normal voice input flow. The Zepp OS microphone still needs its one system tap; see [docs/quick-entry.md](docs/quick-entry.md) for details and the testing checklist.
+Tapping the widget or card opens the main Voice Bridge page and starts the normal voice input flow. The Zepp OS voice keyboard still requires one tap on its microphone button; see [docs/quick-entry.md](docs/quick-entry.md) for details and the testing checklist.
 
 ## Configuration
 
@@ -61,7 +61,7 @@ Tapping the widget or card opens the main Voice Bridge page and starts the norma
 | **Sender ID** | Optional sender label in the simple payload and `{{sender}}` placeholder |
 | **Include Timestamp** | Adds Unix seconds to the simple payload |
 
-Selecting a preset and changing any config field clears the previous **Test Connection** status.
+Choosing a preset or editing connection, template or payload fields clears the previous **Test Connection** status.
 
 ## Request Format
 
@@ -146,7 +146,7 @@ Also worth checking before you blame the network:
 - Some watches do not support SecondaryWidget. Check the watch settings or device specification.
 - Add the widget manually: **Settings → Preferences → Widget → Add** (wording varies).
 - Add the shortcut card from the bottom of the negative screen: settings icon → add **Voice Bridge**.
-- Reinstall/update the app after upgrading; opening app settings once can also help Zepp App refresh widget metadata.
+- Update or reinstall the app after upgrading; visibility of widgets and shortcut cards is controlled by the watch firmware.
 
 ## ZAB Package Validation
 
@@ -193,7 +193,7 @@ v1.1 added the ARC progress indicator, full-screen response viewer, redesigned s
 
 - Amazfit watch running **Zepp OS 4.0+** (API Level 4.0)
 - Zepp App on paired phone
-- Tested on: Amazfit Active 2 NFC (v1.1); v1.2 and v1.3 automated tests run locally; v1.3 requires watch testing
+- Tested on: Amazfit Active 2 NFC (v1.1); v1.2 and v1.3 have local automated tests only; v1.3 awaits watch testing
 
 ## Release Process
 

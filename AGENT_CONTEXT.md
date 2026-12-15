@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Voice Bridge is a Zepp OS smartwatch app that captures voice input (speech-to-text), displays the transcription, and sends it as a JSON POST to a configurable webhook endpoint. Built for Amazfit watches running Zepp OS 3.0+ with API_LEVEL 4.0.
+Voice Bridge is a Zepp OS smartwatch app that captures voice input (speech-to-text), displays the transcription, and sends it as a JSON POST to a configurable webhook endpoint. Built for Amazfit watches running Zepp OS 4.0+ with API_LEVEL 4.0.
 
 - **App ID:** 1106856
 - **App Name:** Voice Bridge
@@ -30,7 +30,7 @@ Voice Bridge is a Zepp OS smartwatch app that captures voice input (speech-to-te
 ```
 zepp-voice-bridge/
 ├── .github/workflows/
-│   └── release.yml          # GitHub Actions: build + release on tag push
+│   └── release.yml          # GitHub Actions: tests + build on push, Release on tag push
 ├── app.js                  # BaseApp wrapper – BLE init
 ├── app.json                # Manifest: appId 1106856, API 4.0, target "gt" (round)
 ├── package.json            # @zeppos/zml ^0.0.41, zeus-cli

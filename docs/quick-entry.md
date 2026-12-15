@@ -17,8 +17,8 @@ The shortcut card is a card on the negative screen reached by swiping right from
 
 - Add it on the watch: scroll to the bottom of the negative screen → settings icon → add **Voice Bridge** (wording varies by firmware/model).
 - The card shows a small microphone circle, **Voice Bridge** and **Tap to dictate**. Tapping anywhere on the card opens the main page.
-- Card height is reduced from the system default to a compact height while staying within the system limits.
-- Availability depends on the watch/firmware and on whether shortcut cards support third-party cards.
+- Card height requests 65% of the system default height, with a 120 px minimum.
+- Availability depends on the watch and firmware.
 
 ## Hardware button shortcuts
 
