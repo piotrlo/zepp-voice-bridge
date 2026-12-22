@@ -7,7 +7,7 @@ Voice Bridge is a Zepp OS smartwatch app that captures voice input (speech-to-te
 - **App ID:** 1106856
 - **App Name:** Voice Bridge
 - **Repo:** https://github.com/piotrlo/zepp-voice-bridge (public — the store requires a public privacy-policy URL)
-- **Backlog:** planning lives in `piotrlo/zepp-voice-bridge-backlog` (private). Do not open planning issues in this repository.
+- **Tasks:** planning and task status live in Pracownia. Do not create a second backlog in this public repository or in the retired private backlog.
 - **Author:** Piotr Loch
 - **Status:** v1.2.0 submitted to Zepp Store review on 2026-12-15 (`dist/1106856-Voice_Bridge-1.2.0-20261215002318.zab`); v1.1.0 is approved in the store.
 - **CI/CD:** GitHub Actions workflow (`.github/workflows/release.yml`) — runs `npm test`, builds ZAB on push/tag and creates GitHub Release on tag push.
@@ -113,7 +113,9 @@ npx zeus build
 5. **Icon size** – Zeus build warns if icon is not 124x124. Store requires separate 240x240 icon.
 6. **Button positioning** – Round watch screens clip content at edges. In v1.1, `Try again` appears at `y: px(178)` only for failures and `Repeat` moves to `y: px(248)` when both are visible. All positioning must use `px()`.
 
-## Pending / Next Steps
+## Historical delivery checklist
+
+The checklist below describes the recorded implementation session, not the current task queue. Read Pracownia and verify the current branch before resuming.
 
 - [ ] Wait for Zepp Store review of v1.2.0 (submitted 2026-12-15)
 - [ ] Optional: test v1.2 presets on real watch hardware and live accounts
